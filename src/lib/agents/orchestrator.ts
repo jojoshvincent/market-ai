@@ -71,6 +71,7 @@ export async function runAgentOrchestrator(query: string): Promise<OrchestratorR
   }
 
   const plan = await planMarketIntelligenceQuery(query);
+  console.log("orchestrator: planner computed steps:", plan.steps);
   const entities = [...new Set(plan.entities.map((item) => item.trim()).filter(Boolean))];
 
   const data: OrchestratorData = {
@@ -103,9 +104,19 @@ export async function runAgentOrchestrator(query: string): Promise<OrchestratorR
       const symbols = extractPotentialSymbols(data.entities);
       const symbol = symbols[0];
       if (!symbol) {
+        console.log(
+          "orchestrator: skipping Alpha Vantage call (fetch_stocks) - no valid ticker extracted from entities:",
+          data.entities,
+        );
         return;
       }
+      console.log("orchestrator: calling Alpha Vantage for ticker:", symbol);
       data.stock = await fetchStockQuote(symbol);
+      if (data.stock) {
+        console.log("orchestrator: Alpha Vantage quote fetched successfully for:", symbol);
+      } else {
+        console.log("orchestrator: Alpha Vantage returned no quote for:", symbol);
+      }
     },
     analyze: async () => {
       const sentimentInput = [

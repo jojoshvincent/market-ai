@@ -37,6 +37,8 @@ export async function fetchStockQuote(symbol: string): Promise<StockQuote | null
     return null;
   }
 
+  console.log("fetchStockQuote: requesting Alpha Vantage GLOBAL_QUOTE for:", normalizedSymbol);
+
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
 
@@ -104,6 +106,11 @@ export async function fetchStockQuote(symbol: string): Promise<StockQuote | null
       changePercent: parsedChangePercent,
     };
   } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      console.error(
+        "fetchStockQuote: Alpha Vantage request aborted due to timeout.",
+      );
+    }
     console.error("fetchStockQuote: Failed to fetch stock quote.", error);
     return null;
   } finally {

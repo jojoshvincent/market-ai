@@ -34,6 +34,12 @@ type AgentData = {
   entities: string[];
   analysis_reasoning?: string;
   errors?: Record<string, string>;
+  mode?: string;
+  memory?: {
+    stocks_mentioned?: string[];
+    companies_mentioned?: string[];
+    summary?: string;
+  };
 };
 
 type AgentResponse = {
@@ -41,6 +47,57 @@ type AgentResponse = {
   data: AgentData;
   steps_used: string[];
 };
+
+function mapStepToLabel(step: string): string {
+  switch (step) {
+    case "fetch_news":
+      return "Fetch market news via GNews";
+    case "fetch_stocks":
+      return "Fetch stock quote via Alpha Vantage";
+    case "analyze":
+      return "Run analysis & sentiment via OpenAI";
+    case "memory_retrieval":
+      return "Retrieve historical queries from memory";
+    default:
+      return step;
+  }
+}
+
+function renderObservationForStep(step: string, data: AgentData): string {
+  if (step === "fetch_news") {
+    const count = data.news?.length ?? 0;
+    return count > 0
+      ? `Retrieved ${count} news article${count === 1 ? "" : "s"}.`
+      : "No news articles returned.";
+  }
+
+  if (step === "fetch_stocks") {
+    if (!data.stock) {
+      return "No ticker resolved or no quote available.";
+    }
+    return `Quote for ${data.stock.symbol}: ${data.stock.price.toFixed(2)} (${data.stock.change.toFixed(
+      2,
+    )}, ${data.stock.changePercent.toFixed(2)}%).`;
+  }
+
+  if (step === "analyze") {
+    if (!data.sentiment) {
+      return "No sentiment result generated.";
+    }
+    return `Sentiment: ${data.sentiment.sentiment}. Analysis reasoning captured.`;
+  }
+
+  if (step === "memory_retrieval") {
+    if (!data.memory) {
+      return "No historical interactions found in memory.";
+    }
+    const stocks = data.memory.stocks_mentioned?.length ?? 0;
+    const companies = data.memory.companies_mentioned?.length ?? 0;
+    return `Memory summary with ${stocks} stock tickers and ${companies} companies mentioned.`;
+  }
+
+  return "Step completed.";
+}
 
 function formatCurrency(value: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -183,24 +240,42 @@ export default function DashboardPage() {
           <article className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
             <h2 className="text-lg font-semibold">Agent Execution Log</h2>
             {result ? (
-              <div className="mt-4 space-y-3 text-sm">
+              <div className="mt-4 space-y-4 text-sm">
                 <div>
-                  <p className="font-medium">Steps Used</p>
-                  <ul className="mt-2 list-disc space-y-1 pl-5">
-                    {result.steps_used.map((step) => (
-                      <li key={step} className="text-zinc-700 dark:text-zinc-300">
-                        {step}
-                      </li>
-                    ))}
-                  </ul>
+                  <p className="font-medium">Intent Mode</p>
+                  <p className="mt-1 text-zinc-700 dark:text-zinc-300">
+                    {result.data.mode ?? "ANALYTICAL"}
+                  </p>
                 </div>
+
                 <div>
                   <p className="font-medium">Entities</p>
-                  <p className="mt-2 text-zinc-700 dark:text-zinc-300">
+                  <p className="mt-1 text-zinc-700 dark:text-zinc-300">
                     {result.data.entities.length > 0
                       ? result.data.entities.join(", ")
                       : "None detected"}
                   </p>
+                </div>
+
+                <div>
+                  <p className="font-medium">Thought → Action → Observation</p>
+                  <ul className="mt-2 space-y-2">
+                    {result.steps_used.map((step) => (
+                      <li
+                        key={step}
+                        className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-700 dark:bg-zinc-900/40"
+                      >
+                        <p>
+                          <span className="font-semibold">Action:</span>{" "}
+                          {mapStepToLabel(step)}
+                        </p>
+                        <p className="mt-1 text-zinc-700 dark:text-zinc-300">
+                          <span className="font-semibold">Observation:</span>{" "}
+                          {renderObservationForStep(step, result.data)}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
             ) : (
