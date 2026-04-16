@@ -1,36 +1,118 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Market AI - Agentic Market Intelligence System
 
-## Getting Started
+A multi-agent market intelligence pipeline built with Next.js (App Router), Prisma (SQLite), OpenAI, and live external tools.
 
-First, run the development server:
+## Core Capabilities
+
+- Planner-driven orchestration for market queries
+- Strict intent routing:
+  - `MEMORY_ONLY`
+  - `HYBRID_MEMORY_ANALYSIS`
+  - `ANALYTICAL`
+- Persistent cross-session memory via Prisma `QueryHistory`
+- Live tool calling:
+  - GNews (news retrieval)
+  - Alpha Vantage (stock quotes)
+  - OpenAI sentiment tool
+- Insight generation with market-impact classification:
+  - `bullish | bearish | volatile | neutral | memory_query`
+- Dashboard UI for end-to-end interaction and traceability
+
+## Architecture
+
+### API Entry
+
+- `app/api/agent/route.ts`
+  - Validates request
+  - Delegates orchestration to `runAgentOrchestrator()`
+
+### Agents (with explicit handoffs)
+
+- `lib/agents/planner.ts`
+  - Role: planning agent
+  - Output: `{ steps, entities, news_query, intent, risk_level }`
+
+- `lib/agents/memoryAgent.ts`
+  - Role: memory retrieval and intent classification agent
+  - Determines `MEMORY_ONLY | HYBRID_MEMORY_ANALYSIS | ANALYTICAL`
+  - Retrieves and summarizes prior interactions
+
+- `lib/agents/insightAgent.ts`
+  - Role: insight synthesis agent
+  - Converts tool+memory context into structured market insight
+
+- `lib/agents/orchestrator.ts`
+  - Role: orchestration agent/service
+  - Executes the full T->A->O->A loop and persistence
+
+### Tools
+
+- `lib/tools/newsTool.ts` -> GNews API
+- `lib/tools/stockTool.ts` -> Alpha Vantage API
+- `lib/tools/sentimentTool.ts` -> OpenAI sentiment API
+
+### Persistence
+
+- Prisma schema in `prisma/schema.prisma`
+- Query/response persistence in `QueryHistory`
+- Additional memory table in `Memory`
+
+### UI
+
+- `app/dashboard/page.tsx`
+  - Query input
+  - Insight card
+  - News, stock, sentiment panels
+  - Agent step execution trace
+
+## Full Pipeline (T->A->O->A)
+
+1. **Task**: User submits query from dashboard
+2. **Analyze**:
+   - intent classification (`memoryAgent`)
+   - planning (`planner`)
+3. **Operate**:
+   - tool calls (`newsTool`, `stockTool`, `sentimentTool`)
+   - memory fetch/summarization for memory or hybrid modes
+4. **Assess**:
+   - final insight generation (`insightAgent`)
+   - persistence to `QueryHistory`
+   - structured response to UI
+
+## Environment Variables
+
+Create `.env`:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+DATABASE_URL="file:./dev.db"
+OPENAI_API_KEY=""
+GNEWS_API_KEY=""
+ALPHA_VANTAGE_API_KEY=""
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Local Development
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm install
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Open:
 
-## Learn More
+- Home: `http://localhost:3000`
+- Dashboard: `http://localhost:3000/dashboard`
 
-To learn more about Next.js, take a look at the following resources:
+## Useful Endpoints
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `POST /api/agent` - main orchestrator endpoint
+- `GET /api/test-agent` - quick end-to-end test query
+- `POST /api/test-agent` - custom test query
+- `GET /api/test-tools` - direct tool sanity checks
+- `GET /api/health` - DB health check
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Build & Verify
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run build
+npm run lint
+```
